@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { AlertCircle, CalendarOff, Loader2, MessageCircle, RefreshCw } from 'lucide-react'
+import { AlertCircle, CalendarOff, Loader2, MapPin, MessageCircle, RefreshCw, Route } from 'lucide-react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import BrandFooter from '../components/BrandFooter'
 import BrandHeader from '../components/BrandHeader'
+import MapaOperativoModal from '../components/MapaOperativoModal'
 import BasicInfoStep from '../components/vacancy/BasicInfoStep'
 import ResultStep from '../components/vacancy/ResultStep'
 import ScreeningStep from '../components/vacancy/ScreeningStep'
@@ -62,6 +63,7 @@ export default function VacancyForm() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [submissionResult, setSubmissionResult] = useState(null)
+  const [mapaModalModo, setMapaModalModo] = useState(null)
 
   const submitLockRef = useRef(false)
   const { step, direction } = stepState
@@ -204,6 +206,13 @@ export default function VacancyForm() {
 
   const questions = Array.isArray(vacancy?.questions) ? vacancy.questions : []
   const isUnavailable = !vacancy || vacancy.active === false
+  const mostrarRutasOperador =
+    Boolean(vacancy) &&
+    (vacancy.showIngenioRoutes === true ||
+      (vacancy.showIngenioRoutes !== false &&
+        /(operador|tractocamion|tractocamión|lowboy|volteo|tractor|alzadora|ruta|patio)/i.test(
+          `${vacancy.title || ''} ${vacancy.slug || ''}`
+        )))
   const heroVariant = isLoading
     ? 'loading'
     : loadError
@@ -336,6 +345,32 @@ export default function VacancyForm() {
               }}
             />
 
+            {(step === 1 || step === 2) && (
+              <div className="flex flex-wrap items-center gap-2 border-b border-[#A7A9AC]/20 bg-[#F5F6F7]/65 px-5 py-2.5 sm:px-7">
+                <button
+                  type="button"
+                  onClick={() => setMapaModalModo('aptitud')}
+                  className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#008F4C] bg-white px-3 py-1.5 text-xs font-semibold text-[#008F4C] transition hover:bg-[#D9EA9A]/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#008F4C]/40"
+                >
+                  <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+                  <span>Consultar finca más cercana / Taller</span>
+                </button>
+
+                {mostrarRutasOperador && (
+                  <button
+                    type="button"
+                    onClick={() => setMapaModalModo('rutas-ingenio')}
+                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#003A70] bg-white px-3 py-1.5 text-xs font-semibold text-[#003A70] transition hover:bg-[#003A70]/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#003A70]/35"
+                  >
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#FFDD09] text-[#003A70]">
+                      <Route className="h-2.5 w-2.5" strokeWidth={2.6} />
+                    </span>
+                    <span>Ver rutas al Ingenio San Nicolás</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="overflow-x-hidden">
               <AnimatePresence mode="wait" custom={direction} initial={false}>
                 {step === 1 && (
@@ -404,6 +439,12 @@ export default function VacancyForm() {
       </main>
 
       <BrandFooter maxWidthClass="max-w-4xl" />
+
+      <MapaOperativoModal
+        isOpen={Boolean(mapaModalModo)}
+        onClose={() => setMapaModalModo(null)}
+        modo={mapaModalModo || 'aptitud'}
+      />
     </div>
   )
 }

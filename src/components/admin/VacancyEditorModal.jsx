@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { doc, setDoc } from 'firebase/firestore'
 import { motion } from 'framer-motion'
 import { AlertCircle, Loader2, Plus, Save, Trash2, X } from 'lucide-react'
+import { db, isFirebaseConfigured } from '../../lib/firebase'
 import QuestionBuilder from './QuestionBuilder'
 import {
   DEFAULT_EXTRA_PHONES,
   DEFAULT_WHATSAPP_NUMBER,
   slugify,
 } from '../../utils/formHelpers'
+
+const INGENIO_ROUTES_REGEX =
+  /(operador|tractocamion|tractocamión|lowboy|volteo|tractor|alzadora|ruta|patio)/i
 
 let editorUidCounter = 0
 
@@ -28,6 +33,7 @@ function buildInitialState(initialVacancy, isDuplicate, nextPriority) {
       zones: '',
       salarySummary: '',
       showSalary: true,
+      showIngenioRoutes: false,
       benefitsSummary: 'Prestaciones de ley',
       contactType: 'whatsapp',
       contactValue: DEFAULT_WHATSAPP_NUMBER,
@@ -69,6 +75,12 @@ function buildInitialState(initialVacancy, isDuplicate, nextPriority) {
     zones: String(initialVacancy.zones || ''),
     salarySummary: String(initialVacancy.salarySummary || ''),
     showSalary: Boolean(initialVacancy.showSalary),
+    showIngenioRoutes:
+      typeof initialVacancy.showIngenioRoutes === 'boolean'
+        ? initialVacancy.showIngenioRoutes
+        : INGENIO_ROUTES_REGEX.test(
+            `${initialVacancy.title || ''} ${initialVacancy.slug || ''}`
+          ),
     benefitsSummary: String(initialVacancy.benefitsSummary || ''),
     contactType,
     contactValue: String(
@@ -370,6 +382,7 @@ export default function VacancyEditorModal({
         zones: form.zones.trim(),
         salarySummary: form.salarySummary.trim(),
         showSalary: form.showSalary,
+        showIngenioRoutes: Boolean(form.showIngenioRoutes),
         benefitsSummary: form.benefitsSummary.trim(),
         contactType: form.contactType,
         contactValue:
@@ -391,7 +404,26 @@ export default function VacancyEditorModal({
         })),
       }
 
+      const docId = String(payload.id || payload.slug || '').trim()
+
+      if (isEditing && docId && isFirebaseConfigured && db) {
+        await setDoc(
+          doc(db, 'vacantes', docId),
+          { showIngenioRoutes: Boolean(form.showIngenioRoutes) },
+          { merge: true }
+        )
+      }
+
       await onSave(payload)
+
+      if (!isEditing && docId && isFirebaseConfigured && db) {
+        await setDoc(
+          doc(db, 'vacantes', docId),
+          { showIngenioRoutes: Boolean(form.showIngenioRoutes) },
+          { merge: true }
+        )
+      }
+
       onClose()
     } catch (error) {
       setErrorMessage(error?.message || 'No se pudo guardar la vacante en Firestore.')
@@ -618,6 +650,34 @@ export default function VacancyEditorModal({
                   placeholder="Ej. Prestaciones de ley y seguro de vida (18 meses)"
                   className="mt-1 block min-h-[42px] w-full rounded-xl border border-[#A7A9AC]/70 bg-white px-3 text-sm text-black placeholder:text-[#A7A9AC] focus:border-[#008F4C] focus:outline-none focus:ring-2 focus:ring-[#008F4C]/20"
                 />
+              </div>
+
+              <div className="sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#A7A9AC]/45 bg-[#F5F6F7]/70 px-3.5 py-2.5">
+                  <span className="text-xs font-semibold text-[#003A70]">
+                    Mostrar visor de rutas al Ingenio San Nicolás (Operadores)
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={form.showIngenioRoutes}
+                    onClick={() => updateField('showIngenioRoutes', !form.showIngenioRoutes)}
+                    className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#636466] transition hover:text-black"
+                  >
+                    <span
+                      className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                        form.showIngenioRoutes ? 'bg-[#008F4C]' : 'bg-[#A7A9AC]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
+                          form.showIngenioRoutes ? 'translate-x-3.5' : 'translate-x-0.5'
+                        }`}
+                      />
+                    </span>
+                    <span>{form.showIngenioRoutes ? 'Activado' : 'Desactivado'}</span>
+                  </button>
+                </div>
               </div>
 
               <div>
